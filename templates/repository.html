@@ -3,20 +3,45 @@
 {% block title %}Master Repository Training - IPD System{% endblock %}
 
 {% block content %}
+<style>
+    .btn-kpp-green {
+        background-color: #1b5e20;
+        border-color: #1b5e20;
+        color: #ffffff;
+    }
+    .btn-kpp-green:hover {
+        background-color: #0d3b11;
+        border-color: #0d3b11;
+        color: #ffffff;
+    }
+    .bg-kpp-green {
+        background-color: #1b5e20 !important;
+        color: #ffffff !important;
+    }
+    .text-kpp-green {
+        color: #1b5e20 !important;
+    }
+    .table-kpp-header th {
+        background-color: #1b5e20 !important;
+        color: #ffffff !important;
+        border-color: #2e7d32 !important;
+    }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-        <h5 class="fw-bold text-dark m-0">Master Repository Training</h5>
+        <h5 class="fw-bold text-kpp-green m-0">Master Repository Training</h5>
         <small class="text-muted">Daftar Katalog Master Judul Training Perusahaan</small>
     </div>
     <div class="d-flex align-items-center gap-2">
-        <!-- TOMBOL TAMBAH MASTER HANYA UNTUK STAF HCD -->
-        {% if session.get('role') == 'STAF HCD' %}
-        <button class="btn btn-primary btn-sm fw-bold px-3" data-bs-toggle="modal" data-bs-target="#addRepoModal">
+        <!-- TOMBOL TAMBAH MASTER HANYA UNTUK HC ADMIN -->
+        {% if session.get('role') in ['HC ADMIN', 'STAF HCD'] %}
+        <button class="btn btn-kpp-green btn-sm fw-bold px-3" data-bs-toggle="modal" data-bs-target="#addRepoModal">
             <i class="bi bi-plus-circle-fill me-1"></i> Tambah Master Training Baru
         </button>
         {% endif %}
-        <span class="badge {% if session.get('role') == 'STAF HCD' %}bg-primary{% else %}bg-secondary{% endif %} px-3 py-2 text-uppercase">
-            <i class="bi bi-person-badge me-1"></i> {{ session.get('user_name', 'USER') }} ({{ session.get('role', 'STAF') }})
+        <span class="badge {% if session.get('role') in ['HC ADMIN', 'STAF HCD'] %}bg-kpp-green{% else %}bg-secondary{% endif %} px-3 py-2 text-uppercase">
+            <i class="bi bi-person-badge me-1"></i> {{ session.get('user_name', 'USER') }} ({{ session.get('role', 'USER') }})
         </span>
     </div>
 </div>
@@ -51,7 +76,7 @@
 <div class="table-responsive">
     <table class="table table-bordered table-hover align-middle bg-white" style="font-size: 11px;">
         <thead>
-            <tr class="table-primary text-center">
+            <tr class="table-kpp-header text-center">
                 <th>KODE TRAINING <i class="bi bi-arrow-down-up"></i></th>
                 <th>NAMA TRAINING <i class="bi bi-arrow-down-up"></i></th>
                 <th>FUNGSI</th>
@@ -67,7 +92,7 @@
         <tbody>
             {% for item in repositories %}
             <tr>
-                <td class="fw-bold text-primary">{{ item.kode_training }}</td>
+                <td class="fw-bold text-kpp-green">{{ item.kode_training }}</td>
                 <td>{{ item.nama_training }}</td>
                 <td>{{ item.fungsi }}</td>
                 <td>{{ item.id_fungsi }}</td>
@@ -87,12 +112,12 @@
     </table>
 </div>
 
-<!-- MODAL TAMBAH MASTER TRAINING BARU (HANYA STAF HCD) -->
-{% if session.get('role') == 'STAF HCD' %}
+<!-- MODAL TAMBAH MASTER TRAINING BARU (HANYA HC ADMIN) -->
+{% if session.get('role') in ['HC ADMIN', 'STAF HCD'] %}
 <div class="modal fade" id="addRepoModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header bg-primary text-white py-2">
+            <div class="modal-header bg-kpp-green py-2">
                 <h6 class="modal-title fw-bold"><i class="bi bi-plus-circle me-1"></i> Tambah Master Training Baru (Repository)</h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -146,7 +171,7 @@
                     </div>
                     <div class="text-end mt-4">
                         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary btn-sm">Simpan Ke Repository</button>
+                        <button type="submit" class="btn btn-kpp-green btn-sm">Simpan Ke Repository</button>
                     </div>
                 </form>
             </div>
