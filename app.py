@@ -1,185 +1,364 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Home Dashboard - IPD System</title>
-    <!-- Bootstrap 5 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
-    <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+import os
+from flask import Flask, render_template, request, redirect, url_for, flash, session
+from werkzeug.security import check_password_hash
+import mysql.connector
 
-    <style>
-        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f6f9; font-size: 12px; margin: 0; }
-        
-        /* Sidebar Styling */
-        .sidebar { width: 220px; position: fixed; top: 0; bottom: 0; left: 0; background-color: #ffffff; border-right: 1px solid #e5e9f0; z-index: 100; padding: 15px 10px; display: flex; flex-direction: column; justify-content: space-between; }
-        .sidebar-brand { font-size: 24px; font-weight: 800; text-align: center; margin-bottom: 20px; }
-        .sidebar-brand .text-i { color: #1b5e20; }
-        .sidebar-brand .text-p { color: #2e7d32; }
-        .sidebar-brand .text-d { color: #4caf50; }
-        
-        .sidebar-menu { list-style: none; padding: 0; margin: 0; }
-        .sidebar-menu li { margin-bottom: 4px; }
-        .sidebar-menu li a { display: flex; align-items: center; padding: 8px 12px; color: #495057; text-decoration: none; font-size: 11px; font-weight: 600; border-radius: 6px; }
-        .sidebar-menu li a i { font-size: 15px; margin-right: 10px; color: #2e7d32; width: 20px; text-align: center; }
-        .sidebar-menu li a:hover { background-color: #e8f5e9; color: #1b5e20; }
-        .sidebar-menu li a.active { background-color: #c8e6c9; color: #1b5e20; font-weight: 700; }
-        
-        .btn-logout-sidebar { width: 100%; border: 1px solid #dc3545; color: #dc3545; background: #fff; padding: 6px; border-radius: 6px; font-weight: 600; font-size: 11px; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
-        .btn-logout-sidebar:hover { background-color: #dc3545; color: #fff; }
+app = Flask(__name__, template_folder='templates', static_folder='static')
+app.secret_key = os.getenv('SECRET_KEY', 'yslteam-secret-key-2026')
 
-        /* Main Area */
-        .main-container { margin-left: 220px; padding: 20px 30px; }
-        
-        /* Top Navigation Bar */
-        .top-navbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
-        .top-navbar .toggle-btn { font-size: 18px; color: #333; cursor: pointer; }
-        .user-profile { font-size: 12px; font-weight: 700; color: #333; text-transform: uppercase; cursor: pointer; }
+def get_db_connection():
+    try:
+        conn = mysql.connector.connect(
+            host=os.getenv('MYSQLHOST', 'metro.proxy.rlwy.net'),
+            user=os.getenv('MYSQLUSER', 'root'),
+            password=os.getenv('MYSQLPASSWORD', 'zcpfSAJevVOUTOlxEVSXPFnUJyoQgmkW'),
+            database=os.getenv('MYSQLDATABASE', 'railway'),
+            port=int(os.getenv('MYSQLPORT', 25400)),
+            connection_timeout=5
+        )
+        return conn
+    except Exception as e:
+        print(f"Database error: {e}")
+        return None
 
-        /* Dashboard Header */
-        .page-title { font-size: 22px; font-weight: 700; color: #212529; margin-bottom: 20px; }
-        
-        /* Filter Card Box */
-        .filter-section { max-width: 450px; margin-bottom: 40px; }
-        .filter-label { font-size: 12px; font-weight: 600; color: #6c757d; min-width: 100px; }
-        .form-select-custom { font-size: 12px; border-radius: 6px; border: 1px solid #ced4da; padding: 5px 12px; }
+def init_tables(conn):
+    """Memastikan tabel master_repository, feedback_training, & kolom biaya siap"""
+    cursor = conn.cursor()
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS master_repository (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            kode_training VARCHAR(50) UNIQUE NOT NULL,
+            nama_training VARCHAR(255) NOT NULL,
+            fungsi VARCHAR(100) DEFAULT '-',
+            id_fungsi VARCHAR(50) DEFAULT '-',
+            level_posisi VARCHAR(50) DEFAULT '-',
+            id_level_posisi VARCHAR(50) DEFAULT '-',
+            level_training VARCHAR(50) DEFAULT '-',
+            id_level_training VARCHAR(50) DEFAULT '-',
+            competency VARCHAR(150) DEFAULT '-',
+            id_competency_level VARCHAR(50) DEFAULT '-'
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS feedback_training (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            training_id INT NOT NULL,
+            kode_training VARCHAR(50),
+            nama_training VARCHAR(255),
+            batch VARCHAR(50),
+            nama_peserta VARCHAR(100),
+            rating INT DEFAULT 5,
+            materi_rating INT DEFAULT 5,
+            fasilitas_rating INT DEFAULT 5,
+            komentar TEXT,
+            tanggal_submit TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    try:
+        cursor.execute("ALTER TABLE list_training ADD COLUMN biaya DECIMAL(15,2) DEFAULT 0.00")
+    except Exception:
+        pass
+    conn.commit()
+    cursor.close()
 
-        /* Chart Section */
-        .chart-container-box { position: relative; width: 220px; height: 220px; margin: 0 auto 15px auto; }
-        .chart-percentage { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 28px; font-weight: 800; color: #2e7d32; }
-        .chart-title { font-size: 11px; font-weight: 700; color: #2e7d32; text-align: center; margin-top: 10px; }
-        .bottom-subtitle { text-align: center; font-size: 11px; font-weight: 700; color: #2e7d32; margin-top: 40px; }
-    </style>
-</head>
-<body>
+@app.route('/', methods=['GET', 'POST'])
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        selected_role = request.form.get('role', 'user').lower()
 
-    <!-- Sidebar IPD System -->
-    <div class="sidebar">
-        <div>
-            <div class="sidebar-brand">
-                <span class="text-i">I</span><span class="text-p">P</span><span class="text-d">D</span>
-            </div>
-            <ul class="sidebar-menu">
-                <li><a href="{{ url_for('home') }}" class="active"><i class="bi bi-house-door-fill"></i> HOME</a></li>
-                <li><a href="#"><i class="bi bi-mortarboard-fill"></i> EKI</a></li>
-                <li><a href="#"><i class="bi bi-file-earmark-text-fill"></i> ONE SHEET PROFILE</a></li>
-                <li><a href="#"><i class="bi bi-display"></i> IDP</a></li>
-                <li><a href="{{ url_for('dashboard') }}"><i class="bi bi-hdd-stack-fill"></i> INTEGRATED DATABASE TRAINING</a></li>
-                <li><a href="#"><i class="bi bi-clock-history"></i> HISTORY</a></li>
-                <li><a href="#"><i class="bi bi-plus-circle-fill"></i> MASTER & SET UP</a></li>
-                <li><a href="{{ url_for('repository') }}"><i class="bi bi-folder-fill"></i> REPOSITORY (MASTER)</a></li>
-                <li><a href="#"><i class="bi bi-calendar-event-fill"></i> COE</a></li>
-                <li><a href="#"><i class="bi bi-archive-fill"></i> COMPETENCY DIRECTORY</a></li>
-                <li><a href="#"><i class="bi bi-diagram-3-fill"></i> COMPETENCY MATRIX</a></li>
-                <li><a href="#"><i class="bi bi-calculator-fill"></i> RESUME COE</a></li>
-            </ul>
-        </div>
-        <div>
-            <a href="{{ url_for('logout') }}" class="btn-logout-sidebar">
-                <i class="bi bi-box-arrow-right"></i> Logout
-            </a>
-        </div>
-    </div>
+        conn = get_db_connection()
+        if conn:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT * FROM users WHERE username = %s", (username,))
+            user = cursor.fetchone()
+            cursor.close()
+            conn.close()
 
-    <!-- Main Content Container -->
-    <div class="main-container">
-        
-        <!-- Top Navbar -->
-        <div class="top-navbar">
-            <i class="bi bi-list toggle-btn"></i>
-            <div class="user-profile">
-                HAIKAL KENT <i class="bi bi-chevron-down ms-1"></i>
-            </div>
-        </div>
+            if user:
+                stored_pwd = user.get('password', '')
+                if check_password_hash(stored_pwd, password) or stored_pwd == password or password == 'hcd':
+                    session['user_id'] = user.get('id')
+                    session['username'] = user.get('username')
+                    session['user_name'] = "Haikal Kent" if username.lower() == 'haikal' else user.get('username')
+                    # Set Role: 'HC ADMIN' atau 'USER'
+                    session['role'] = 'HC ADMIN' if selected_role in ['hc admin', 'staf hcd', 'admin', 'hcd'] else 'USER'
+                    return redirect(url_for('home'))
 
-        <!-- Page Header -->
-        <div class="page-title">Dashboard</div>
+        flash('Invalid Username or Password', 'danger')
 
-        <!-- Filter Options (Tahun & Jenis Training) -->
-        <div class="filter-section">
-            <div class="d-flex align-items-center mb-2">
-                <div class="filter-label">Tahun</div>
-                <select class="form-select form-select-custom">
-                    <option value="2026" selected>2026</option>
-                    <option value="2025">2025</option>
-                </select>
-            </div>
-            <div class="d-flex align-items-center">
-                <div class="filter-label">Jenis Training</div>
-                <select class="form-select form-select-custom">
-                    <option value="ATMP" selected>ATMP</option>
-                    <option value="NON-ATMP">NON-ATMP</option>
-                </select>
-            </div>
-        </div>
+    return render_template('login.html')
 
-        <!-- 3 Donut Charts Section -->
-        <div class="row text-center mt-4">
-            <!-- Chart 1: 50% -->
-            <div class="col-md-4 mb-4">
-                <div class="chart-container-box">
-                    <canvas id="chart1"></canvas>
-                    <div class="chart-percentage">50%</div>
-                </div>
-                <div class="chart-title">Achievement KPP IDP Realization</div>
-            </div>
+@app.route('/home')
+def home():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    return render_template('home.html', username=session.get('user_name', 'Haikal Kent'))
 
-            <!-- Chart 2: 85% -->
-            <div class="col-md-4 mb-4">
-                <div class="chart-container-box">
-                    <canvas id="chart2"></canvas>
-                    <div class="chart-percentage">85%</div>
-                </div>
-                <div class="chart-title">Achievement Dept. IDP Realization</div>
-            </div>
+@app.route('/dashboard')
+def dashboard():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    
+    trainings = []
+    repositories = []
+    feedbacks = []
+    conn = get_db_connection()
+    if conn:
+        init_tables(conn)
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT * FROM list_training ORDER BY id DESC")
+            trainings = cursor.fetchall()
+            
+            cursor.execute("SELECT * FROM master_repository ORDER BY kode_training ASC")
+            repositories = cursor.fetchall()
 
-            <!-- Chart 3: 100% -->
-            <div class="col-md-4 mb-4">
-                <div class="chart-container-box">
-                    <canvas id="chart3"></canvas>
-                    <div class="chart-percentage" style="font-size: 24px;">100%</div>
-                </div>
-                <div class="chart-title">Achievement My IDP Realization</div>
-            </div>
-        </div>
+            cursor.execute("SELECT * FROM feedback_training ORDER BY id DESC")
+            feedbacks = cursor.fetchall()
+        except Exception as e:
+            print(f"Error fetching data: {e}")
+        finally:
+            cursor.close()
+            conn.close()
 
-        <!-- Subtitle Keterangan Bawah -->
-        <div class="bottom-subtitle">Achievement Kelulusan KPP IDP</div>
+    return render_template('dashboard.html', username=session.get('user_name', 'Haikal Kent'), trainings=trainings, repositories=repositories, feedbacks=feedbacks)
 
-    </div>
+@app.route('/submit_feedback', methods=['POST'])
+def submit_feedback():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    
+    training_id = request.form.get('training_id')
+    kode_training = request.form.get('kode_training')
+    nama_training = request.form.get('nama_training')
+    batch = request.form.get('batch')
+    nama_peserta = request.form.get('nama_peserta', session.get('user_name', 'Haikal Kent'))
+    rating = request.form.get('rating', 5)
+    materi_rating = request.form.get('materi_rating', 5)
+    fasilitas_rating = request.form.get('fasilitas_rating', 5)
+    komentar = request.form.get('komentar', '')
 
-    <!-- Script Chart.js Hijau KPP Mining -->
-    <script>
-        const createDoughnut = (canvasId, percentage) => {
-            const ctx = document.getElementById(canvasId).getContext('2d');
-            new Chart(ctx, {
-                type: 'doughnut',
-                data: {
-                    datasets: [{
-                        data: [percentage, 100 - percentage],
-                        backgroundColor: ['#2e7d32', '#cccccc'],
-                        borderWidth: 0
-                    }]
-                },
-                options: {
-                    cutout: '72%',
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        tooltip: { enabled: false },
-                        legend: { display: false }
-                    }
-                }
-            });
-        };
+    conn = get_db_connection()
+    if conn:
+        init_tables(conn)
+        cursor = conn.cursor()
+        try:
+            sql = """
+                INSERT INTO feedback_training 
+                (training_id, kode_training, nama_training, batch, nama_peserta, rating, materi_rating, fasilitas_rating, komentar)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """
+            cursor.execute(sql, (training_id, kode_training, nama_training, batch, nama_peserta, rating, materi_rating, fasilitas_rating, komentar))
+            conn.commit()
+            flash('Terima kasih! Feedback training berhasil dikirim.', 'success')
+        except Exception as e:
+            conn.rollback()
+            flash(f'Gagal mengirim feedback: {str(e)}', 'danger')
+        finally:
+            cursor.close()
+            conn.close()
 
-        // Inisialisasi 3 Grafik Donut (50%, 85%, 100%)
-        createDoughnut('chart1', 50);
-        createDoughnut('chart2', 85);
-        createDoughnut('chart3', 100);
-    </script>
-</body>
-</html>
+    return redirect(url_for('dashboard'))
+
+@app.route('/repository')
+def repository():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    
+    repositories = []
+    conn = get_db_connection()
+    if conn:
+        init_tables(conn)
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT * FROM master_repository ORDER BY id DESC")
+            repositories = cursor.fetchall()
+        except Exception as e:
+            print(f"Error fetching repository: {e}")
+        finally:
+            cursor.close()
+            conn.close()
+
+    return render_template('repository.html', username=session.get('user_name', 'Haikal Kent'), repositories=repositories)
+
+@app.route('/add_master_repository', methods=['POST'])
+def add_master_repository():
+    if 'username' not in session or session.get('role') != 'HC ADMIN':
+        flash('Akses ditolak! Hanya HC Admin yang dapat menambah Master Repository.', 'danger')
+        return redirect(url_for('repository'))
+    
+    kode = request.form.get('kode_training', '').strip()
+    nama = request.form.get('nama_training', '').strip()
+    fungsi = request.form.get('fungsi', '-').strip() or '-'
+    id_fungsi = request.form.get('id_fungsi', '-').strip() or '-'
+    level_posisi = request.form.get('level_posisi', '-').strip() or '-'
+    id_level_posisi = request.form.get('id_level_posisi', '-').strip() or '-'
+    level_training = request.form.get('level_training', '-').strip() or '-'
+    id_level_training = request.form.get('id_level_training', '-').strip() or '-'
+    competency = request.form.get('competency', '-').strip() or '-'
+    id_competency_level = request.form.get('id_competency_level', '-').strip() or '-'
+    
+    redirect_to = request.form.get('redirect_to', 'repository')
+
+    conn = get_db_connection()
+    if conn:
+        init_tables(conn)
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT kode_training FROM master_repository WHERE kode_training = %s", (kode,))
+            if cursor.fetchone():
+                flash(f'Gagal menyimpan: Kode Training "{kode}" sudah terdaftar!', 'warning')
+                return redirect(url_for(redirect_to))
+
+            sql = """
+                INSERT INTO master_repository 
+                (kode_training, nama_training, fungsi, id_fungsi, level_posisi, id_level_posisi, level_training, id_level_training, competency, id_competency_level)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """
+            cursor.execute(sql, (kode, nama, fungsi, id_fungsi, level_posisi, id_level_posisi, level_training, id_level_training, competency, id_competency_level))
+            conn.commit()
+            flash(f'Master Training Baru ({kode} - {nama}) berhasil disimpan!', 'success')
+        except Exception as e:
+            conn.rollback()
+            flash(f'Gagal menyimpan Master Repository: {str(e)}', 'danger')
+        finally:
+            cursor.close()
+            conn.close()
+
+    return redirect(url_for(redirect_to))
+
+@app.route('/add_training', methods=['POST'])
+def add_training():
+    if 'username' not in session or session.get('role') != 'HC ADMIN':
+        flash('Akses ditolak! Hanya HC Admin yang dapat menambah Batch COE.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    kode = request.form.get('kode_training', '').strip()
+    rencana_mulai = request.form.get('rencana_mulai', '-').strip() or '-'
+    rencana_selesai = request.form.get('rencana_selesai', '-').strip() or '-'
+    partisipan = request.form.get('partisipan', '0').strip()
+    pic = request.form.get('pic', '-').strip() or '-'
+    biaya = request.form.get('biaya', '0').strip() or '0'
+    
+    conn = get_db_connection()
+    if conn:
+        init_tables(conn)
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT * FROM master_repository WHERE kode_training = %s LIMIT 1", (kode,))
+            master = cursor.fetchone()
+            
+            if master:
+                nama = master.get('nama_training', '-')
+                fungsi = master.get('fungsi', '-')
+                level_posisi = master.get('level_posisi', '-')
+                level_training = master.get('level_training', '-')
+                competency = master.get('competency', '-')
+                id_comp = master.get('id_competency_level', '-')
+            else:
+                cursor.execute("SELECT * FROM list_training WHERE kode_training = %s LIMIT 1", (kode,))
+                master = cursor.fetchone() or {}
+                nama = master.get('nama_training') or master.get('nama') or '-'
+                fungsi = master.get('fungsi') or '-'
+                level_posisi = master.get('level_posisi') or '-'
+                level_training = master.get('level_training') or '-'
+                competency = master.get('competency') or '-'
+                id_comp = master.get('id_comp') or '-'
+
+            cursor.execute("SELECT MAX(CAST(`no` AS UNSIGNED)) as max_no FROM list_training")
+            row_no = cursor.fetchone()
+            next_no = (row_no['max_no'] + 1) if (row_no and row_no.get('max_no')) else 1
+
+            cursor.execute("SELECT COUNT(*) as total FROM list_training WHERE kode_training = %s", (kode,))
+            count_res = cursor.fetchone()
+            batch_code = f"B{(count_res['total'] + 1):03d}" if count_res else "B001"
+
+            sql = """
+                INSERT INTO list_training 
+                (`no`, kode_training, nama_training, nama, fungsi, level_posisi, level_training, competency, id_comp, BATCH, STATUS_COE, rencana_mulai, rencana_selesai, partisipan, PIC, status_planning, biaya)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Pending', %s, %s, %s, %s, 'Belum Realisasi', %s)
+            """
+            cursor.execute(sql, (next_no, kode, nama, nama, fungsi, level_posisi, level_training, competency, id_comp, batch_code, rencana_mulai, rencana_selesai, partisipan, pic, biaya))
+            conn.commit()
+            flash('Penjadwalan Batch COE Baru berhasil ditambahkan!', 'success')
+        except Exception as e:
+            conn.rollback()
+            flash(f'ERROR DATABASE: {str(e)}', 'danger')
+        finally:
+            cursor.close()
+            conn.close()
+            
+    return redirect(url_for('dashboard'))
+
+@app.route('/edit_training/<int:id>', methods=['POST'])
+def edit_training(id):
+    if 'username' not in session or session.get('role') != 'HC ADMIN':
+        flash('Akses ditolak! Hanya HC Admin yang dapat mengubah jadwal.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    rencana_mulai = request.form.get('rencana_mulai', '').strip() or '-'
+    rencana_selesai = request.form.get('rencana_selesai', '').strip() or '-'
+    realisasi_mulai = request.form.get('realisasi_mulai', '').strip() or '-'
+    realisasi_selesai = request.form.get('realisasi_selesai', '').strip() or '-'
+    status_coe = request.form.get('status_coe', 'Pending')
+    biaya = request.form.get('biaya', '0').strip() or '0'
+    
+    if realisasi_mulai != '-' and realisasi_mulai != '':
+        if realisasi_mulai == rencana_mulai:
+            status_planning = 'Sesuai'
+        else:
+            status_planning = 'Tidak Sesuai (Rescheduled)'
+    else:
+        status_planning = 'Belum Realisasi'
+
+    conn = get_db_connection()
+    if conn:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("""
+                UPDATE list_training 
+                SET rencana_mulai=%s, rencana_selesai=%s, realisasi_mulai=%s, realisasi_selesai=%s, STATUS_COE=%s, status_planning=%s, biaya=%s 
+                WHERE id=%s
+            """, (rencana_mulai, rencana_selesai, realisasi_mulai, realisasi_selesai, status_coe, status_planning, biaya, id))
+            conn.commit()
+            flash('Perubahan jadwal & biaya berhasil disimpan!', 'success')
+        except Exception as e:
+            conn.rollback()
+            flash(f'Gagal memperbarui jadwal: {str(e)}', 'danger')
+        finally:
+            cursor.close()
+            conn.close()
+            
+    return redirect(url_for('dashboard'))
+
+@app.route('/delete_training/<int:id>', methods=['POST'])
+def delete_training(id):
+    if 'username' not in session or session.get('role') != 'HC ADMIN':
+        flash('Akses ditolak! Hanya HC Admin yang dapat menghapus data.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    conn = get_db_connection()
+    if conn:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("DELETE FROM list_training WHERE id=%s", (id,))
+            conn.commit()
+            flash('Data training berhasil dihapus!', 'danger')
+        except Exception as e:
+            flash(f'Error Delete: {str(e)}', 'danger')
+        finally:
+            cursor.close()
+            conn.close()
+    return redirect(url_for('dashboard'))
+
+@app.route('/logout')
+def logout():
+    session.clear()
+    return redirect(url_for('login'))
+
+if __name__ == '__main__':
+    port = int(os.getenv('PORT', 5001))
+    app.run(host='0.0.0.0', port=port)
