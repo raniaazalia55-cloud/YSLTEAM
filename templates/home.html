@@ -43,15 +43,21 @@
         .page-title { font-size: 22px; font-weight: 700; color: #212529; margin-bottom: 20px; }
         
         /* Filter Card Box */
-        .filter-section { max-width: 450px; margin-bottom: 40px; }
-        .filter-label { font-size: 12px; font-weight: 600; color: #6c757d; min-width: 100px; }
+        .filter-section { max-width: 480px; margin-bottom: 30px; }
+        .filter-label { font-size: 12px; font-weight: 600; color: #6c757d; min-width: 110px; }
         .form-select-custom { font-size: 12px; border-radius: 6px; border: 1px solid #ced4da; padding: 5px 12px; }
 
-        /* Chart Section */
-        .chart-container-box { position: relative; width: 220px; height: 220px; margin: 0 auto 15px auto; }
-        .chart-percentage { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 28px; font-weight: 800; color: #2e7d32; }
-        .chart-title { font-size: 11px; font-weight: 700; color: #2e7d32; text-align: center; margin-top: 10px; }
-        .bottom-subtitle { text-align: center; font-size: 11px; font-weight: 700; color: #2e7d32; margin-top: 40px; }
+        /* Donut Chart Section */
+        .chart-container-box { position: relative; width: 200px; height: 200px; margin: 0 auto 12px auto; }
+        .chart-percentage { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 26px; font-weight: 800; color: #2e7d32; }
+        .chart-title { font-size: 11px; font-weight: 700; color: #2e7d32; text-align: center; margin-top: 8px; }
+        .bottom-subtitle { text-align: center; font-size: 12px; font-weight: 700; color: #1976d2; margin-top: 32px; margin-bottom: 16px; }
+
+        /* Stacked Bar Chart Card */
+        .bar-chart-card { background-color: #ffffff; border: 1px solid #e5e9f0; border-radius: 8px; padding: 20px 24px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03); margin-bottom: 25px; }
+        .bar-chart-wrapper { position: relative; height: 340px; width: 100%; }
+        .bar-chart-footer-title { text-align: center; font-size: 12px; font-weight: 700; color: #1976d2; margin-top: 12px; }
+        .badge-summary { font-size: 11px; padding: 5px 10px; border-radius: 6px; }
     </style>
 </head>
 <body>
@@ -91,35 +97,44 @@
         <div class="top-navbar">
             <i class="bi bi-list toggle-btn"></i>
             <div class="user-profile">
-                HAIKAL KENT <i class="bi bi-chevron-down ms-1"></i>
+                {{ username }} <i class="bi bi-chevron-down ms-1"></i>
             </div>
         </div>
 
         <!-- Page Header -->
         <div class="page-title">Dashboard</div>
 
-        <!-- Filter Options (Tahun & Jenis Training) -->
-        <div class="filter-section">
+        <!-- Filter Options (Tahun, Bulan & Jenis Training) -->
+        <form method="GET" action="{{ url_for('home') }}" class="filter-section">
             <div class="d-flex align-items-center mb-2">
                 <div class="filter-label">Tahun</div>
-                <select class="form-select form-select-custom">
-                    <option value="2026" selected>2026</option>
-                    <option value="2025">2025</option>
+                <select name="tahun" class="form-select form-select-custom" onchange="this.form.submit()">
+                    {% for y in range(2025, 2028) %}
+                    <option value="{{ y }}" {% if y == chart_data.tahun %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="d-flex align-items-center mb-2">
+                <div class="filter-label">Bulan</div>
+                <select name="bulan" class="form-select form-select-custom" onchange="this.form.submit()">
+                    {% for num, nama in nama_bulan.items() %}
+                    <option value="{{ num }}" {% if num == chart_data.bulan %}selected{% endif %}>{{ nama }}</option>
+                    {% endfor %}
                 </select>
             </div>
             <div class="d-flex align-items-center">
                 <div class="filter-label">Jenis Training</div>
-                <select class="form-select form-select-custom">
+                <select name="jenis" class="form-select form-select-custom">
                     <option value="ATMP" selected>ATMP</option>
                     <option value="NON-ATMP">NON-ATMP</option>
                 </select>
             </div>
-        </div>
+        </form>
 
         <!-- 3 Donut Charts Section -->
-        <div class="row text-center mt-4">
+        <div class="row text-center mt-3">
             <!-- Chart 1: 50% -->
-            <div class="col-md-4 mb-4">
+            <div class="col-md-4 mb-3">
                 <div class="chart-container-box">
                     <canvas id="chart1"></canvas>
                     <div class="chart-percentage">50%</div>
@@ -128,7 +143,7 @@
             </div>
 
             <!-- Chart 2: 85% -->
-            <div class="col-md-4 mb-4">
+            <div class="col-md-4 mb-3">
                 <div class="chart-container-box">
                     <canvas id="chart2"></canvas>
                     <div class="chart-percentage">85%</div>
@@ -137,22 +152,64 @@
             </div>
 
             <!-- Chart 3: 100% -->
-            <div class="col-md-4 mb-4">
+            <div class="col-md-4 mb-3">
                 <div class="chart-container-box">
                     <canvas id="chart3"></canvas>
-                    <div class="chart-percentage" style="font-size: 24px;">100%</div>
+                    <div class="chart-percentage" style="font-size: 22px;">100%</div>
                 </div>
                 <div class="chart-title">Achievement My IDP Realization</div>
             </div>
         </div>
 
-        <!-- Subtitle Keterangan Bawah -->
+        <!-- Subtitle Keterangan -->
         <div class="bottom-subtitle">Achievement Kelulusan KPP IDP</div>
+
+        <!-- Stacked Bar Chart: Realisasi Pelatihan Bulan Berjalan dari Integrated Dashboard -->
+        <div class="bar-chart-card">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <span class="fw-bold text-dark" style="font-size: 13px;">
+                        Monitoring Pelatihan Bulan {{ chart_data.nama_bulan }} {{ chart_data.tahun }}
+                    </span>
+                    <div class="text-muted" style="font-size: 11px;">
+                        Sumber data otomatis dari <strong>Integrated Database Training</strong>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle badge-summary">
+                        Terlaksana / Berjalan: {{ chart_data.total_berjalan }}
+                    </span>
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle badge-summary">
+                        Belum Terlaksana: {{ chart_data.total_belum }}
+                    </span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle badge-summary">
+                        Total Batch Bulan Ini: {{ chart_data.total_semua }}
+                    </span>
+                </div>
+            </div>
+
+            {% if chart_data.labels %}
+            <div class="bar-chart-wrapper">
+                <canvas id="monthlyIdpBarChart"></canvas>
+            </div>
+            <div class="bar-chart-footer-title">
+                Achievement KPP IDP Realization — {{ chart_data.nama_bulan }} {{ chart_data.tahun }}
+            </div>
+            {% else %}
+            <div class="text-center py-5 border rounded bg-light">
+                <i class="bi bi-calendar-x text-muted" style="font-size: 28px;"></i>
+                <p class="text-muted mt-2 mb-0">
+                    Tidak ada jadwal pelatihan yang tercatat pada bulan <strong>{{ chart_data.nama_bulan }} {{ chart_data.tahun }}</strong> di Integrated Database Training.
+                </p>
+            </div>
+            {% endif %}
+        </div>
 
     </div>
 
-    <!-- Script Chart.js Hijau KPP Mining -->
+    <!-- Script Chart.js -->
     <script>
+        // 1. Inisialisasi 3 Grafik Donut (50%, 85%, 100%)
         const createDoughnut = (canvasId, percentage) => {
             const ctx = document.getElementById(canvasId).getContext('2d');
             new Chart(ctx, {
@@ -176,10 +233,69 @@
             });
         };
 
-        // Inisialisasi 3 Grafik Donut (50%, 85%, 100%)
         createDoughnut('chart1', 50);
         createDoughnut('chart2', 85);
         createDoughnut('chart3', 100);
+
+        // 2. Inisialisasi Stacked Bar Chart Pelatihan Bulanan dari Integrated Dashboard
+        const monthlyChartData = {{ chart_data | tojson }};
+        const barCanvas = document.getElementById('monthlyIdpBarChart');
+
+        if (barCanvas && monthlyChartData.labels && monthlyChartData.labels.length > 0) {
+            const barCtx = barCanvas.getContext('2d');
+            new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: monthlyChartData.labels,
+                    datasets: [
+                        {
+                            label: 'TERLAKSANA',
+                            data: monthlyChartData.terlaksana,
+                            backgroundColor: '#1689FC',
+                            maxBarThickness: 34
+                        },
+                        {
+                            label: 'BELUM TERLAKSANA',
+                            data: monthlyChartData.belum_terlaksana,
+                            backgroundColor: '#C4C4C4',
+                            maxBarThickness: 34
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                boxWidth: 26,
+                                boxHeight: 12,
+                                color: '#6c757d',
+                                font: { size: 11, weight: '600' }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            grid: { display: true, color: '#EAEAEA' },
+                            ticks: { font: { size: 10 }, color: '#495057' }
+                        },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            grid: { display: true, color: '#EAEAEA' },
+                            ticks: { precision: 0, font: { size: 10 }, color: '#495057' }
+                        }
+                    }
+                }
+            });
+        }
     </script>
 </body>
 </html>
