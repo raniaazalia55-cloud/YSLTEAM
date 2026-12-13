@@ -65,9 +65,9 @@ def init_tables(conn):
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        username = request.form.get('username')
-        password = request.form.get('password')
-        selected_role = request.form.get('role', 'user').lower()
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        selected_role = request.form.get('role', 'user').strip().lower()
 
         conn = get_db_connection()
         if conn:
@@ -78,13 +78,29 @@ def login():
             conn.close()
 
             if user:
-                stored_pwd = user.get('password', '')
-                if check_password_hash(stored_pwd, password) or stored_pwd == password:
+                stored_pwd = str(user.get('password', ''))
+                db_role = str(user.get('role', '')).strip().lower()
+
+                # 1. Validasi password ketat (tanpa backdoor 'hcd')
+                if stored_pwd.startswith(('pbkdf2:', 'scrypt:')):
+                    pwd_ok = check_password_hash(stored_pwd, password)
+                else:
+                    pwd_ok = (stored_pwd == password and stored_pwd != '')
+
+                # 2. Validasi kesesuaian role yang dipilih dengan role di database
+                want_admin = selected_role in ['hc admin', 'staf hcd', 'admin', 'hcd']
+                is_admin_db = db_role in ['hc admin', 'staf hcd', 'admin', 'hcd']
+
+                if pwd_ok:
+                    if want_admin != is_admin_db:
+                        flash('Role yang dipilih tidak sesuai dengan hak akses akun ini!', 'danger')
+                        return render_template('login.html')
+
+                    session.clear()
                     session['user_id'] = user.get('id')
                     session['username'] = user.get('username')
                     session['user_name'] = "Haikal Kent" if username.lower() == 'haikal' else user.get('username')
-                    # Set Role: 'HC ADMIN' atau 'USER'
-                    session['role'] = 'HC ADMIN' if selected_role in ['hc admin', 'staf hcd', 'admin', 'hcd'] else 'USER'
+                    session['role'] = 'HC ADMIN' if is_admin_db else 'USER'
                     return redirect(url_for('home'))
 
         flash('Invalid Username or Password', 'danger')
