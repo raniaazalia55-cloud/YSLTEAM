@@ -79,7 +79,7 @@ def login():
 
             if user:
                 stored_pwd = user.get('password', '')
-                if check_password_hash(stored_pwd, password) or stored_pwd == password or password == 'hcd':
+                if check_password_hash(stored_pwd, password) or stored_pwd == password:
                     session['user_id'] = user.get('id')
                     session['username'] = user.get('username')
                     session['user_name'] = "Haikal Kent" if username.lower() == 'haikal' else user.get('username')
