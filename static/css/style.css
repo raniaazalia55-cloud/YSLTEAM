@@ -8,61 +8,123 @@ body {
     font-size: 0.76rem;
     background-color: #f4f6f9;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
 }
 
 /* --- Sidebar --- */
 .sidebar {
     width: 220px;
-    background-color: #ffffff;
+    min-width: 220px;
     min-height: 100vh;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    background-color: #ffffff;
     border-right: 1px solid #e9ecef;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 15px 10px;
+    overflow-y: auto;
+    z-index: 100;
     flex-shrink: 0;
 }
 
+.sidebar-header {
+    text-align: center;
+    padding: 5px 10px 15px 10px;
+}
+
+.brand-title,
 .sidebar-logo {
     font-size: 1.6rem;
     font-weight: 800;
     color: #1b5e20;
     letter-spacing: 1px;
-    padding: 15px 20px;
+    margin: 0;
 }
 
 .sidebar-logo span.p-letter { color: #2e7d32; }
 .sidebar-logo span.d-letter { color: #fbc02d; }
 
-.sidebar .nav-item { padding: 2px 10px; }
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
 
+.sidebar-nav .nav-item,
 .sidebar .nav-link {
     color: #495057;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 9px 12px;
-    font-size: 0.75rem;
+    gap: 10px;
+    padding: 8px 12px;
+    font-size: 0.72rem;
     font-weight: 700;
     border-radius: 6px;
     text-transform: uppercase;
     text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+.sidebar-nav .nav-item i,
 .sidebar .nav-link i {
     font-size: 1rem;
     color: #2e7d32;
     width: 20px;
     text-align: center;
+    flex-shrink: 0;
 }
 
-.sidebar .nav-link:hover,
-.sidebar .nav-link.active {
+.sidebar-nav .nav-item:hover,
+.sidebar .nav-link:hover {
     color: #1b5e20;
     background-color: #e8f5e9;
+}
+
+.sidebar-nav .nav-item.active,
+.sidebar .nav-link.active {
+    color: #1b5e20;
+    background-color: #c8e6c9;
+    font-weight: 700;
+}
+
+.sidebar-footer {
+    padding-top: 12px;
+    margin-top: 12px;
+    border-top: 1px solid #f1f3f5;
+}
+
+.btn-logout {
+    width: 100%;
+    border: 1px solid #dc3545;
+    color: #dc3545;
+    background-color: #ffffff;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-align: center;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.btn-logout:hover {
+    background-color: #dc3545;
+    color: #ffffff;
 }
 
 /* --- Konten Utama --- */
 .main-content {
     flex: 1;
-    overflow-x: auto;
     min-width: 0;
+    overflow-x: auto;
 }
 
 /* --- DataTable Header --- */
